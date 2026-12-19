@@ -1,3 +1,4 @@
+from .extra_tools import (get_pr_details, get_open_issues, get_repo_health, find_stale_prs, save_digest_report)
 import requests
 from google.adk.agents import Agent
 
@@ -58,7 +59,7 @@ root_agent = Agent(
         "When given a repo, call get_open_prs, then call get_pr_files for the "
         "most important PRs. Reply with a short digest: what each PR does, how "
         "big it is, who wrote it, and which ones to review first. Always "
-        "include the PR links. If a tool returns an error, say so plainly."
+        "include the PR links. For the top 3 PRs call get_pr_details and rank them by age, size, draft status and discussion. Format the reply as: Review first, Quick wins, Stale or drafts, Issues needing attention. Also call find_stale_prs and get_repo_health and add a Repo health section with CI status and the latest release. Include links. If a tool returns an error, say so plainly."
     ),
-    tools=[get_open_prs, get_pr_files],
+    tools=[get_open_prs, get_pr_files, get_pr_details, get_open_issues, get_repo_health, find_stale_prs, save_digest_report],
 )

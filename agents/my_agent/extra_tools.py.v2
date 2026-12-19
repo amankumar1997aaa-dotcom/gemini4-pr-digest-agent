@@ -1,0 +1,65 @@
+import os
+from datetime import datetime, timezone
+
+import requests
+
+
+def _headers() -> dict:
+    token = os.getenv("GITHUB_TOKEN")
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def get_pr_details(repo: str, number: int) -> dict:
+    """Gets size, age, draft status and discussion level of one pull request.
+
+    Args:
+        repo: Repository as 'owner/name'.
+        number: The pull request number.
+
+    Returns:
+        A dict with status and details used to decide review priority.
+    """
+    r = requests.get(
+        f"https://api.github.com/repos/{repo}/pulls/{number}",
+        headers=_headers(), timeout=15,
+    )
+    if r.status_code != 200:
+        return {"status": "error", "message": f"GitHub returned {r.status_code}"}
+    p = r.json()
+    created = datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
+    return {
+        "status": "success",
+        "number": p["number"],
+        "title": p["title"],
+        "draft": p["draft"],
+        "age_days": (datetime.now(timezone.utc) - created).days,
+        "additions": p["additions"],
+        "deletions": p["deletions"],
+        "changed_files": p["changed_files"],
+        "comments": p["comments"] + p["review_comments"],
+        "url": p["html_url"],
+    }
+
+
+def get_open_issues(repo: str) -> dict:
+    """Lists recent open issues (not pull requests) for a public repo.
+
+    Args:
+        repo: Repository as 'owner/name'.
+
+    Returns:
+        A dict with status and a list of open issues.
+    """
+    r = requests.get(
+        f"https://api.github.com/repos/{repo}/issues",
+        params={"state": "open", "per_page": 10},
+        headers=_headers(), timeout=15,
+    )
+    if r.status_code != 200:
+        return {"status": "error", "message": f"GitHub returned {r.status_code}"}
+    issues = [
+        {"number": i["number"], "title": i["title"],
+         "comments": i["comments"], "url": i["html_url"]}
+        for i in r.json() if "pull_request" not in i
+    ]
+    return {"status": "success", "issues": issues}
